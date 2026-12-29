@@ -15,14 +15,26 @@ jobs:
           flutter-version: '3.41.9'
       - name: Build the APK
         run: |
-          unzip -o '*.zip'
-          cd expense_tracker
+          echo "Files in the repo:"
+          find . -not -path './.git*'
+          find . -iname '*.zip' -not -path './.git/*' -exec unzip -o {} \;
+
+          PUBSPEC=$(find . -name pubspec.yaml -not -path '*/.*' | head -n 1)
+          if [ -z "$PUBSPEC" ]; then
+            echo "No pubspec.yaml found. Upload your project zip or folder to the repo."
+            exit 1
+          fi
+          cd "$(dirname "$PUBSPEC")"
+
           flutter create --platforms=android --org com.mohsin --project-name expense_tracker .
           sed -i 's/android:label="expense_tracker"/android:label="Expense Tracker"/' android/app/src/main/AndroidManifest.xml
           flutter pub get
           flutter build apk --release
+
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/out/"
       - uses: actions/upload-artifact@v7
         with:
           name: expense-tracker-apk
-          path: expense_tracker/build/app/outputs/flutter-apk/app-release.apk
+          path: out/app-release.apk
           if-no-files-found: error
